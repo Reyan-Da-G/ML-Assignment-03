@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TTS Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+  <div class="bg-blob blob-1"></div>
+  <div class="bg-blob blob-2"></div>
+  <div class="bg-blob blob-3"></div>
+
+  <div class="app-wrapper">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">
+        <span class="logo-icon">🔊</span>
+        <span class="logo-text">TTS Studio<br/><small>Local Server</small></span>
+      </div>
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="generate"><span class="nav-icon">🎙️</span><span>Generate</span></button>
+        <button class="nav-btn" data-tab="history"><span class="nav-icon">📂</span><span>History</span></button>
+        <button class="nav-btn" data-tab="about"><span class="nav-icon">ℹ️</span><span>About</span></button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="model-badge"><span class="dot"></span> Server Ready</div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- ── Generate Tab ── -->
+      <section class="tab-panel active" id="tab-generate">
+        <div class="panel-header">
+          <h1>Text to Speech</h1>
+          <p>Choose a voice actor, tune the settings, and generate speech</p>
+        </div>
+
+        <!-- Engine toggle -->
+        <div class="engine-toggle">
+          <button class="engine-btn active" id="btn-offline" onclick="switchEngine('offline')">
+            💻 Offline <small>Windows SAPI voices</small>
+          </button>
+          <button class="engine-btn" id="btn-online" onclick="switchEngine('online')">
+            🌐 Online <small>Google TTS · 10+ languages</small>
+          </button>
+        </div>
+
+        <!-- Text input -->
+        <div class="card">
+          <div class="form-group" style="margin-bottom:0">
+            <label for="text-input">Your Text</label>
+            <div class="textarea-wrapper">
+              <textarea id="text-input" placeholder="Type or paste your text here…" maxlength="2000" rows="5"></textarea>
+              <span class="char-count"><span id="char-num">0</span>/2000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── OFFLINE: Voice actors + controls ── -->
+        <div id="offline-options">
+
+          <!-- Voice actor cards -->
+          <div class="section-label">🎭 Voice Actor</div>
+          <div class="voice-cards" id="voice-cards">
+            {% for v in voices %}
+            <div class="voice-card {% if loop.first %}selected{% endif %}"
+                 data-id="{{ v.id }}"
+                 onclick="selectVoice(this)">
+              <div class="vc-icon">{{ v.icon }}</div>
+              <div class="vc-info">
+                <div class="vc-name">
+                  {% set parts = v.name.split(' - ') %}
+                  {% if parts|length > 1 %}
+                    {{ parts[0].replace('Microsoft','').strip() }}
+                  {% else %}
+                    {{ v.name }}
+                  {% endif %}
+                </div>
+                <div class="vc-meta">{{ v.gender }} · {{ v.lang }}</div>
+              </div>
+              <div class="vc-check">✓</div>
+            </div>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="voice-id" value="{{ voices[0].id if voices else '' }}"/>
+
+          <!-- Controls -->
+          <div class="section-label" style="margin-top:20px;">⚙️ Voice Settings</div>
+          <div class="card controls-card">
+            <div class="controls-grid">
+
+              <div class="control-item">
+                <div class="control-header">
+                  <label>🚀 Speed</label>
+                  <span class="control-val" id="rate-val">150</span>
+                </div>
+                <input type="range" id="rate-input" min="50" max="300" value="150"
+                       oninput="document.getElementById('rate-val').textContent=this.value"/>
+                <div class="control-hints"><span>Slow</span><span>Fast</span></div>
+              </div>
+
+              <div class="control-item">
+                <div class="control-header">
+                  <label>🔊 Volume</label>
+                  <span class="control-val" id="vol-val">1.0</span>
+                </div>
+                <input type="range" id="volume-input" min="0" max="1" step="0.1" value="1.0"
+                       oninput="document.getElementById('vol-val').textContent=parseFloat(this.value).toFixed(1)"/>
+                <div class="control-hints"><span>Quiet</span><span>Loud</span></div>
+              </div>
+
+              <div class="control-item">
+                <div class="control-header">
+                  <label>🎚️ Stability</label>
+                  <span class="control-val" id="stability-val">Medium</span>
+                </div>
+                <input type="range" id="stability-input" min="1" max="3" step="1" value="2"
+                       oninput="updateStability(this.value)"/>
+                <div class="control-hints"><span>Expressive</span><span>Stable</span></div>
+              </div>
+
+            </div>
+
+            <div class="preset-row">
+              <span class="preset-label">Quick presets:</span>
+              <button class="preset-btn" onclick="applyPreset('calm')">😌 Calm</button>
+              <button class="preset-btn" onclick="applyPreset('energetic')">⚡ Energetic</button>
+              <button class="preset-btn" onclick="applyPreset('slow')">🐢 Slow & Clear</button>
+              <button class="preset-btn" onclick="applyPreset('default')">↺ Default</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── ONLINE: Language picker ── -->
+        <div id="online-options" class="hidden">
+          <div class="section-label">🌍 Language</div>
+          <div class="lang-grid">
+            {% set langs = [
+              ('en','🇺🇸','English'),('ur','🇵🇰','Urdu'),('ar','🇸🇦','Arabic'),
+              ('fr','🇫🇷','French'),('de','🇩🇪','German'),('es','🇪🇸','Spanish'),
+              ('it','🇮🇹','Italian'),('zh','🇨🇳','Chinese'),('ja','🇯🇵','Japanese'),('hi','🇮🇳','Hindi')
+            ] %}
+            {% for code, flag, name in langs %}
+            <div class="lang-card {% if loop.first %}selected{% endif %}"
+                 data-code="{{ code }}" onclick="selectLang(this)">
+              <span class="lang-flag">{{ flag }}</span>
+              <span class="lang-name">{{ name }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="lang-code" value="en"/>
+        </div>
+
+        <!-- Generate button -->
+        <button class="btn-generate" id="generate-btn">
+          <span class="btn-icon">▶</span>
+          <span class="btn-label">Generate Speech</span>
+        </button>
+
+        <!-- Result -->
+        <div class="card result-card hidden" id="result-card">
+          <div class="result-header"><span>🔊</span> Generated Audio</div>
+          <div class="translated-box hidden" id="translated-box">
+            <div class="translated-label">📝 Translated Text</div>
+            <div class="translated-text" id="translated-text"></div>
+          </div>
+          <audio id="audio-player" controls></audio>
+          <a id="download-btn" class="btn-download" download>⬇ Download</a>
+        </div>
+
+        <div class="alert alert-error hidden" id="error-box"></div>
+        <div class="loading-overlay hidden" id="loading">
+          <div class="spinner"></div>
+          <p>Generating speech…<br/><small>Please wait</small></p>
+        </div>
+      </section>
+
+      <!-- ── History Tab ── -->
+      <section class="tab-panel" id="tab-history">
+        <div class="panel-header">
+          <h1>History</h1>
+          <p>Your generated audio this session</p>
+        </div>
+        <div class="history-list" id="history-list">
+          <div class="empty-state"><span>🎙️</span><p>No generations yet.</p></div>
+        </div>
+      </section>
+
+      <!-- ── About Tab ── -->
+      <section class="tab-panel" id="tab-about">
+        <div class="panel-header">
+          <h1>About</h1>
+          <p>TTS Studio — running locally on Python 3.14</p>
+        </div>
+        <div class="card">
+          <div class="about-grid">
+            <div class="about-item">
+              <span class="about-icon">💻</span>
+              <div>
+                <strong>pyttsx3 (Offline)</strong>
+                <p>Uses Windows SAPI voices. No internet needed. Supports speed, volume & stability controls.</p>
+              </div>
+            </div>
+            <div class="about-item">
+              <span class="about-icon">🌐</span>
+              <div>
+                <strong>gTTS (Online)</strong>
+                <p>Google Text-to-Speech. Requires internet. Supports 10+ languages.</p>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:20px;">
+            <strong>Model Files (in /model/)</strong>
+            <div class="file-chip-row" style="margin-top:10px;">
+              <span class="file-chip">📦 clap.pt</span>
+              <span class="file-chip">📦 clvp.pt</span>
+              <span class="file-chip">📦 clvp_mel_norms.pth</span>
+            </div>
+            <p class="muted" style="margin-top:10px;font-size:0.82rem;">Tortoise-TTS weights — require Python ≤ 3.12 + Rust to activate.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
